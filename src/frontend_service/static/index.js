@@ -41,7 +41,7 @@ $('#resetButton').click(async (e) => {
 // Event delegation for dynamic elements
 document.addEventListener('click', function(event) {
     const event_id = event.target.id;
-    
+
     if (event_id === 'chatuserImg') {
         showSignOut();
     }

@@ -14,7 +14,7 @@
 steps:
   - id: Install dependencies
     name: python:3.11
-    dir: llm_demo 
+    dir: llm_demo
     script: pip install -r requirements.txt -r requirements-test.txt --user
 
   - id: "Run evaluation service"

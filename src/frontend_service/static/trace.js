@@ -97,7 +97,7 @@ function trace_list_dict_results(results) {
         trace_string += '</tr>';
     }
     trace_string += '</table>';
-  
+
     return '<div class="results">' + trace_string + '</div>';
 }
 
