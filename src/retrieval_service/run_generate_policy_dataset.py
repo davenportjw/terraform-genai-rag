@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import time
+from pathlib import Path
 
 import pandas as pd
 from langchain_text_splitters import (
@@ -24,7 +25,9 @@ from app import EMBEDDING_MODEL_NAME, VertexAIEmbeddings
 
 
 def main() -> None:
-    policies_ds_path = "../data/cymbalair_policy.csv"
+    policies_ds_path = (
+        Path(__file__).resolve().parent / "data" / "cymbalair_policy.csv"
+    )
 
     chunked = text_split(_POLICY)
     data_embeddings = vectorize(chunked)

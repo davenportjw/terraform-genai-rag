@@ -22,6 +22,7 @@ from langchain_core.language_models.llms import LLM
 
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", default="gemini-4-hydrogen")
 GEMINI_LOCATION = os.getenv("GEMINI_LOCATION", default="global")
+GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", default="LOW")
 
 
 class GenAIVertexLLM(LLM):
@@ -29,8 +30,9 @@ class GenAIVertexLLM(LLM):
 
     model_name: str = GEMINI_MODEL
     location: str = GEMINI_LOCATION
-    max_output_tokens: int = 512
+    max_output_tokens: int = 4096
     temperature: float = 0.0
+    thinking_level: str = GEMINI_THINKING_LEVEL
 
     @property
     def _llm_type(self) -> str:
@@ -48,6 +50,9 @@ class GenAIVertexLLM(LLM):
             max_output_tokens=self.max_output_tokens,
             temperature=self.temperature,
             stop_sequences=stop,
+            thinking_config=types.ThinkingConfig(
+                thinking_level=self.thinking_level
+            ),
         )
         response = client.models.generate_content(
             model=self.model_name,

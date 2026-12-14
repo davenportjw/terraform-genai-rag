@@ -94,8 +94,8 @@ resource "google_cloud_run_v2_service" "retrieval_service" {
         value = google_sql_user.service[0].name
       }
       env {
-        name  = "GEMINI_LOCATION"
-        value = "global"
+        name  = "EMBEDDING_LOCATION"
+        value = var.region
       }
       env {
         name  = "EMBEDDING_MODEL"
@@ -167,6 +167,10 @@ resource "google_cloud_run_v2_service" "frontend_service" {
       env {
         name  = "GEMINI_LOCATION"
         value = "global"
+      }
+      env {
+        name  = "GEMINI_THINKING_LEVEL"
+        value = "LOW"
       }
     }
   }

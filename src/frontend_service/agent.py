@@ -31,6 +31,7 @@ from tools import initialize_tools
 
 GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL", default="gemini-4-hydrogen")
 GEMINI_LOCATION = os.getenv("GEMINI_LOCATION", default="global")
+GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", default="LOW")
 
 
 class GenAIVertexLLM(LLM):
@@ -38,7 +39,8 @@ class GenAIVertexLLM(LLM):
 
     model_name: str = GEMINI_MODEL_NAME
     location: str = GEMINI_LOCATION
-    max_output_tokens: int = 512
+    max_output_tokens: int = 4096
+    thinking_level: str = GEMINI_THINKING_LEVEL
 
     @property
     def _llm_type(self) -> str:
@@ -55,6 +57,9 @@ class GenAIVertexLLM(LLM):
         config = types.GenerateContentConfig(
             max_output_tokens=self.max_output_tokens,
             stop_sequences=stop,
+            thinking_config=types.ThinkingConfig(
+                thinking_level=self.thinking_level
+            ),
         )
         response = client.models.generate_content(
             model=self.model_name,
@@ -114,9 +119,10 @@ async def init_agent(history: list[messages.BaseMessage]) -> UserAgent:
     """Load an agent executor with tools and LLM"""
     print("Initializing agent..")
     llm = GenAIVertexLLM(
-        max_output_tokens=512,
+        max_output_tokens=4096,
         model_name=GEMINI_MODEL_NAME,
         location=GEMINI_LOCATION,
+        thinking_level=GEMINI_THINKING_LEVEL,
     )
     memory = ConversationBufferMemory(
         chat_memory=ChatMessageHistory(messages=history),

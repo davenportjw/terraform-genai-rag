@@ -236,6 +236,15 @@ async def import_data(
     airports, amenities, flights = await ds.load_dataset(
         airports_ds_path, amenities_ds_path, flights_ds_path
     )
+    if os.environ.get("RECOMPUTE_EMBEDDINGS_ON_IMPORT", "true").lower() == "true":
+        embed_service: Embeddings = request.app.state.embed_service
+        amenities_with_content = [a for a in amenities if a.content]
+        if amenities_with_content:
+            vectors = embed_service.embed_documents(
+                [a.content for a in amenities_with_content if a.content]
+            )
+            for amenity, vector in zip(amenities_with_content, vectors):
+                amenity.embedding = vector
     await ds.initialize_data(airports, amenities, flights)
     await ds.close()
 

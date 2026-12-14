@@ -14,6 +14,7 @@
 
 import asyncio
 import csv
+from pathlib import Path
 
 import models
 from app import EMBEDDING_MODEL_NAME, VertexAIEmbeddings
@@ -21,19 +22,25 @@ from app import EMBEDDING_MODEL_NAME, VertexAIEmbeddings
 
 async def main() -> None:
     embed_service = VertexAIEmbeddings(model_name=EMBEDDING_MODEL_NAME)
+    data_path = Path(__file__).resolve().parent / "data" / "amenity_dataset.csv"
 
     amenities: list[models.Amenity] = []
-    with open("../data/amenity_dataset.csv", "r") as f:
+    with open(data_path, "r") as f:
         reader = csv.DictReader(f, delimiter=",")
         for line in reader:
             amenity = models.Amenity.model_validate(line)
             if amenity.content:
-                amenity.embedding = embed_service.embed_query(amenity.content)
                 amenities.append(amenity)
+
+    vectors = embed_service.embed_documents(
+        [a.content for a in amenities if a.content]
+    )
+    for amenity, vector in zip(amenities, vectors):
+        amenity.embedding = vector
 
     print("Completed embedding generation.")
 
-    with open("../data/amenity_dataset.csv.new", "w") as f:
+    with open(data_path, "w", newline="") as f:
         col_names = [
             "id",
             "name",

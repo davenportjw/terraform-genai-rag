@@ -16,4 +16,4 @@ langgraph==0.1.16
 httpx==0.28.1
 pandas-stubs==2.2.2.240603
 pandas==2.1.4
-google-genai==1.46.0
+google-genai==1.55.0

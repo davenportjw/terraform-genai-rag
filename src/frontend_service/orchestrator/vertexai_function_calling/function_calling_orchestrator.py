@@ -24,7 +24,12 @@ from google import genai
 from google.genai import types
 from pytz import timezone
 
-from ..orchestrator import BaseOrchestrator, GEMINI_LOCATION, classproperty
+from ..orchestrator import (
+    BaseOrchestrator,
+    GEMINI_LOCATION,
+    GEMINI_THINKING_LEVEL,
+    classproperty,
+)
 from .functions import (
     BASE_URL,
     assistant_tool,
@@ -69,6 +74,32 @@ class UserModel:
     async def close(self):
         await self.client.close()
 
+    @staticmethod
+    def _non_thought_parts(
+        content: Optional[types.Content],
+    ) -> List[types.Part]:
+        if not content or not content.parts:
+            return []
+        return [
+            part for part in content.parts if not getattr(part, "thought", False)
+        ]
+
+    @classmethod
+    def _extract_function_calls(
+        cls, content: Optional[types.Content]
+    ) -> List[types.FunctionCall]:
+        return [
+            part.function_call
+            for part in cls._non_thought_parts(content)
+            if part.function_call
+        ]
+
+    @classmethod
+    def _extract_text(cls, content: Optional[types.Content]) -> str:
+        return "".join(
+            part.text for part in cls._non_thought_parts(content) if part.text
+        )
+
     async def invoke(self, input_prompt: str) -> Dict[str, Any]:
         prompt = self.get_prompt()
         user_prompt_content = types.Content(
@@ -81,46 +112,63 @@ class UserModel:
         model_response = await self.request_model(self.history)
         self.debug_log(f"Prompt:\n{prompt}\n\nQuestion: {input_prompt}.")
         self.debug_log(f"\nFunction call response:\n{model_response}")
+        if not model_response.candidates or not model_response.candidates[0].content:
+            raise HTTPException(
+                status_code=500, detail="Error: Chat model response empty"
+            )
         response_function_call_content = model_response.candidates[0].content
-        part_response = response_function_call_content.parts[0]
+        function_calls = self._extract_function_calls(response_function_call_content)
         confirmation = None
 
         # implement multi turn chat with while loop
-        while part_response.function_call:
+        while function_calls:
             self.history.append(response_function_call_content)
-            function_call = {
-                "name": part_response.function_call.name,
-                "args": dict(part_response.function_call.args or {}),
-            }
-            function_name = function_call.get("name")
-            if function_name in get_confirmation_needing_tools():
-                function_response = self.confirmation_response(
-                    function_name, function_call.get("args")
-                )
-                confirmation = {
-                    "tool": function_name,
-                    "params": function_call.get("args"),
+            function_response_parts: List[types.Part] = []
+            for fc in function_calls:
+                function_call = {
+                    "name": fc.name,
+                    "args": dict(fc.args or {}),
                 }
-            else:
-                function_response = await self.request_function(function_call)
-            self.debug_log(f"Function response:\n{function_response}")
-            part = types.Part.from_function_response(
-                name=function_call["name"],
-                response={
-                    "content": function_response,
-                },
-            )
+                function_name = function_call.get("name")
+                if function_name in get_confirmation_needing_tools():
+                    function_response = self.confirmation_response(
+                        function_name, function_call.get("args")
+                    )
+                    confirmation = {
+                        "tool": function_name,
+                        "params": function_call.get("args"),
+                    }
+                else:
+                    function_response = await self.request_function(function_call)
+                self.debug_log(f"Function response:\n{function_response}")
+                function_response_parts.append(
+                    types.Part.from_function_response(
+                        name=function_call["name"],
+                        response={
+                            "content": function_response,
+                        },
+                    )
+                )
             content = types.Content(
                 role="user",
-                parts=[part],
+                parts=function_response_parts,
             )
             self.history.append(content)
             model_response = await self.request_model(self.history)
+            if (
+                not model_response.candidates
+                or not model_response.candidates[0].content
+            ):
+                raise HTTPException(
+                    status_code=500, detail="Error: Chat model response empty"
+                )
             response_function_call_content = model_response.candidates[0].content
-            part_response = response_function_call_content.parts[0]
+            function_calls = self._extract_function_calls(
+                response_function_call_content
+            )
 
-        if part_response.text:
-            model_text = part_response.text
+        model_text = self._extract_text(response_function_call_content)
+        if model_text:
             model_content = types.Content(
                 role="model",
                 parts=[
@@ -149,7 +197,11 @@ class UserModel:
         try:
             config = types.GenerateContentConfig(
                 temperature=0,
+                max_output_tokens=4096,
                 tools=self.tools,
+                thinking_config=types.ThinkingConfig(
+                    thinking_level=GEMINI_THINKING_LEVEL
+                ),
             )
             model_response = await asyncio.to_thread(
                 self.genai_client.models.generate_content,

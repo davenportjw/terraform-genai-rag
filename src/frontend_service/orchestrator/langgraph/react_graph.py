@@ -86,7 +86,7 @@ async def create_graph(
 
     # model node
     model = GenAIVertexLLM(
-        max_output_tokens=512, model_name=model_name, temperature=0.0
+        max_output_tokens=4096, model_name=model_name, temperature=0.0
     )
 
     # Add the prompt to the model to create a model runnable

@@ -69,7 +69,7 @@ class UserAgent:
         model: str,
     ) -> "UserAgent":
         llm = GenAIVertexLLM(
-            max_output_tokens=512, model_name=model, temperature=0.0
+            max_output_tokens=4096, model_name=model, temperature=0.0
         )
         memory = ConversationBufferMemory(
             chat_memory=ChatMessageHistory(messages=history),

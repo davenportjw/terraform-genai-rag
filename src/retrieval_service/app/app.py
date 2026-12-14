@@ -32,7 +32,10 @@ EMBEDDING_MODEL_NAME = os.environ.get(
     "EMBEDDING_MODEL", "gemini-embedding-001"
 )
 EMBEDDING_DIMENSIONS = int(os.environ.get("EMBEDDING_DIMENSIONS", "768"))
-GEMINI_LOCATION = os.environ.get("GEMINI_LOCATION", "global")
+EMBEDDING_LOCATION = os.environ.get(
+    "EMBEDDING_LOCATION", os.environ.get("DB_REGION", "us-central1")
+)
+EMBEDDING_BATCH_SIZE = 50
 
 
 class GenAIEmbeddings(Embeddings):
@@ -42,7 +45,7 @@ class GenAIEmbeddings(Embeddings):
         self,
         model_name: str = EMBEDDING_MODEL_NAME,
         output_dimensionality: int = EMBEDDING_DIMENSIONS,
-        location: str = GEMINI_LOCATION,
+        location: str = EMBEDDING_LOCATION,
     ) -> None:
         self.model_name = model_name
         self.output_dimensionality = output_dimensionality
@@ -61,14 +64,18 @@ class GenAIEmbeddings(Embeddings):
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         client = genai.Client(vertexai=True, location=self.location)
-        resp = client.models.embed_content(
-            model=self.model_name,
-            contents=texts,
-            config=types.EmbedContentConfig(
-                output_dimensionality=self.output_dimensionality
-            ),
-        )
-        return [list(e.values) for e in resp.embeddings]
+        vectors: List[List[float]] = []
+        for i in range(0, len(texts), EMBEDDING_BATCH_SIZE):
+            batch = texts[i : i + EMBEDDING_BATCH_SIZE]
+            resp = client.models.embed_content(
+                model=self.model_name,
+                contents=batch,
+                config=types.EmbedContentConfig(
+                    output_dimensionality=self.output_dimensionality
+                ),
+            )
+            vectors.extend(list(e.values) for e in resp.embeddings)
+        return vectors
 
 
 VertexAIEmbeddings = GenAIEmbeddings
