@@ -95,11 +95,11 @@ resource "google_cloud_run_v2_service" "retrieval_service" {
       }
       env {
         name  = "EMBEDDING_LOCATION"
-        value = var.region
+        value = "global"
       }
       env {
         name  = "EMBEDDING_MODEL"
-        value = "gemini-embedding-001"
+        value = "gemini-embedding-2"
       }
       env {
         name  = "EMBEDDING_DIMENSIONS"

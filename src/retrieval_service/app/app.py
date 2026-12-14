@@ -29,12 +29,10 @@ import datastore
 from .routes import routes
 
 EMBEDDING_MODEL_NAME = os.environ.get(
-    "EMBEDDING_MODEL", "gemini-embedding-001"
+    "EMBEDDING_MODEL", "gemini-embedding-2"
 )
 EMBEDDING_DIMENSIONS = int(os.environ.get("EMBEDDING_DIMENSIONS", "768"))
-EMBEDDING_LOCATION = os.environ.get(
-    "EMBEDDING_LOCATION", os.environ.get("DB_REGION", "us-central1")
-)
+EMBEDDING_LOCATION = os.environ.get("EMBEDDING_LOCATION", "global")
 EMBEDDING_BATCH_SIZE = 50
 
 
