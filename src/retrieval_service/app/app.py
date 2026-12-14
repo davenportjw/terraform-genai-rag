@@ -67,7 +67,10 @@ class GenAIEmbeddings(Embeddings):
             batch = texts[i : i + EMBEDDING_BATCH_SIZE]
             resp = client.models.embed_content(
                 model=self.model_name,
-                contents=batch,
+                contents=[
+                    types.Content(parts=[types.Part.from_text(text=t)])
+                    for t in batch
+                ],
                 config=types.EmbedContentConfig(
                     output_dimensionality=self.output_dimensionality
                 ),
